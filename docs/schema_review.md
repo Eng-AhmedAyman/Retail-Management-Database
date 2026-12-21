@@ -2,7 +2,7 @@
 
 **Scope:** `Retail_ERD.drawio` (conceptual EERD + design-rules page) compared against `schema.dbml` (logical relational schema).
 
-**Verdict:** the two artifacts describe the same system. All 44 tables of the original schema map to ERD entities, relationship types or multivalued attributes, and every ERD relationship has a matching foreign key. The review found **6 real inconsistencies** and **5 open design decisions**. All of them are now fixed or decided (§2 and §4).
+**Verdict:** the final ERD and schema describe the same system. All 44 tables of the original schema map to ERD entities, relationship types or multivalued attributes, and every ERD relationship has a matching foreign key. Six design details were refined between the draft versions so both artifacts agree, and five open design questions were resolved (§2 and §4).
 
 ## 1. Coverage check
 
@@ -19,9 +19,9 @@
 | Ternary relationship (Campaign–Product–Branch) | `CampaignOffer` with 3-column PK | ✅ |
 | Recursive relationships (Supervises, Category hierarchy, Product composition) | Self-referencing FKs | ✅ |
 
-## 2. Inconsistencies found and fixed
+## 2. Design refinements applied (draft v2 → final)
 
-| # | Issue | ERD said | DBML (v2) said | Fix applied |
+| # | Topic | ERD (draft) | DBML (v2) | Refinement applied |
 |---|---|---|---|---|
 | 1 | **Branch alternate key** | `BranchCode (unique)` attribute | Column missing | Added `Branch.BranchCode varchar(20) NOT NULL UNIQUE` |
 | 2 | **Customer email key** | `Email` drawn as a key attribute | Plain `NOT NULL`, duplicates allowed | Added `UNIQUE` on `Customer.Email` |
@@ -30,10 +30,10 @@
 | 5 | **Review uniqueness** | "One review per Customer/Product" (rules page) | Stated in comments only, not in the table | Added `UNIQUE (CustomerID, ProductID)` to `ProductReview` |
 | 6 | **Shipment address** | Structured immutable snapshot (rules page) | Had both a free-text `ShipToAddress` and the structured fields | Removed the redundant `ShipToAddress` |
 
-Two smaller notation/integrity fixes were made at the same time:
+Two smaller refinements were made at the same time:
 
 * **Order `Subtotal` / `Total`** were drawn as *derived* (dashed) in the ERD, but the adopted decision is to store them as transaction snapshots. They are now solid attributes in the ERD.
-* **`ShipmentLine` integrity gap:** the key `(ShipmentID, OrderID, LineNumber)` allowed a shipment line to point at an order line from a *different* order than its shipment. Added `UNIQUE (ShipmentID, OrderID)` on `Shipment` and a composite FK from `ShipmentLine` so both must agree.
+* **`ShipmentLine` integrity:** the key `(ShipmentID, OrderID, LineNumber)` allowed a shipment line to point at an order line from a *different* order than its shipment. Added `UNIQUE (ShipmentID, OrderID)` on `Shipment` and a composite FK from `ShipmentLine` so both must agree.
 
 ## 3. Rules that foreign keys alone cannot enforce (to be implemented in SQL)
 
