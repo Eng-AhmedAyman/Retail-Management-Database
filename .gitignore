@@ -1,0 +1,16 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# draw.io backups
+*.drawio.bkp
+.$*.bkp
+.$*.dtmp
+# SQL Server artifacts
+*.bak
+*.mdf
+*.ldf
+# Python
+__pycache__/
+*.pyc

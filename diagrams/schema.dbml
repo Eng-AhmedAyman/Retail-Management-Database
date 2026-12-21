@@ -1,0 +1,507 @@
+// Retail Management Database — Relational Schema v4 (implementation-ready)
+// v4 adds (implementation level, see docs/schema_review.md section 6): Department.Name; subtype discriminator columns
+// (Employee.EmploymentType, Customer.CustomerType, Payment subtypes PaymentType) so disjointness is enforced declaratively;
+// StockReservation table (traceable stock reservations); UNIQUE (OrderID, LineNumber, ProductID) on OrderLine.
+// v3 header follows.
+// v3 changes vs v2: +Branch.BranchCode (unique), Customer.Email UNIQUE, ProductReview UNIQUE(CustomerID,ProductID),
+// Shipment.ShipToAddress removed (structured snapshot kept), Receipt moved ShipmentLine -> PaymentCash,
+// ShipmentLine now guaranteed to belong to the same order as its Shipment (composite FK).
+// Review v2 notes below.
+// Source: original EERD + first-round schema audit.
+// This remains a logical DBML model, not executable SQL Server DDL.
+// Recommended business rules are documented below; unresolved assumptions are explicitly flagged.
+// Import at https://dbdiagram.io to render PK/FK connectors.
+
+Project Retail_Management {
+  database_type: 'SQL Server'
+  Note: 'Portfolio-ready reviewed logical schema. Apply subtype completeness and cross-row rules in SQL Server DDL/procedures; see Decision Register and ERD notes page.'
+}
+
+// ===== Organization & Employees =====
+Table Branch {
+  BranchID int [pk, increment]
+  BranchCode varchar(20) [not null, unique]
+  Name nvarchar(100) [not null]
+  Address nvarchar(250)
+  OpeningDate date
+}
+
+Table BranchPhone {
+  BranchID int [not null]
+  PhoneNumber varchar(25) [not null]
+  indexes { (BranchID, PhoneNumber) [pk] }
+}
+
+Table Department {
+  BranchID int [not null]
+  DeptNumber int [not null]
+  Name nvarchar(80) [not null]
+  ManagerEmpID int
+  indexes { (BranchID, DeptNumber) [pk] }
+}
+
+Table Employee {
+  EmpID int [pk, increment]
+  NationalID varchar(30) [not null, unique]
+  FirstName nvarchar(80) [not null]
+  LastName nvarchar(80) [not null]
+  BirthDate date
+  Gender nvarchar(20)
+  HireDate date
+  Address nvarchar(250)
+  BranchID int [not null]
+  DeptNumber int [not null]
+  SupervisorEmpID int
+  EmploymentType char(2) [not null]
+  indexes { (EmpID, EmploymentType) [unique] }
+}
+
+Table EmployeePhone {
+  EmpID int [not null]
+  PhoneNumber varchar(25) [not null]
+  indexes { (EmpID, PhoneNumber) [pk] }
+}
+
+Table Dependent {
+  EmpID int [not null]
+  DependentName nvarchar(120) [not null]
+  BirthDate date
+  Gender nvarchar(20)
+  Relationship nvarchar(50)
+  indexes { (EmpID, DependentName) [pk] }
+}
+
+Table FullTimeEmployee {
+  EmpID int [pk]
+  EmploymentType char(2) [not null, default: 'FT']
+  Salary decimal(12,2) [not null]
+  Allowance decimal(12,2)
+  LeaveBalance int
+}
+
+Table PartTimeEmployee {
+  EmpID int [pk]
+  EmploymentType char(2) [not null, default: 'PT']
+  HourlyRate decimal(10,2) [not null]
+  WeeklyHours decimal(5,2)
+}
+
+Table ContractEmployee {
+  EmpID int [pk]
+  EmploymentType char(2) [not null, default: 'CT']
+  StartDate date
+  EndDate date
+  ContractValue decimal(12,2)
+}
+
+Table SalesRep {
+  EmpID int [pk]
+  Commission decimal(5,2)
+}
+
+Table TechSupport {
+  EmpID int [pk]
+  Specialization nvarchar(120)
+}
+
+// ===== Customers & Loyalty =====
+Table Customer {
+  CustomerID int [pk, increment]
+  Email varchar(254) [not null, unique]
+  Name nvarchar(150) [not null]
+  RegistrationDate date
+  CustomerType char(1) [not null]
+  indexes { (CustomerID, CustomerType) [unique] }
+}
+
+Table CustomerPhone {
+  CustomerID int [not null]
+  PhoneNumber varchar(25) [not null]
+  indexes { (CustomerID, PhoneNumber) [pk] }
+}
+
+Table IndividualCustomer {
+  CustomerID int [pk]
+  CustomerType char(1) [not null, default: 'I']
+  BirthDate date
+}
+
+Table CorporateCustomer {
+  CustomerID int [pk]
+  CustomerType char(1) [not null, default: 'C']
+  CompanyName nvarchar(150) [not null]
+  TaxNumber varchar(40)
+  Contact nvarchar(120)
+}
+
+Table LoyaltyAccount {
+  MembershipNo varchar(30) [pk]
+  CustomerID int [not null, unique]
+  AccountDate date
+  Level nvarchar(30)
+  Points int [not null, default: 0]
+}
+
+Table CustomerAddress {
+  CustomerID int [not null]
+  AddressNo int [not null]
+  Street nvarchar(200) [not null]
+  City nvarchar(100) [not null]
+  indexes { (CustomerID, AddressNo) [pk] }
+}
+
+// ===== Products, Suppliers & Audit =====
+Table Supplier {
+  SupplierID int [pk, increment]
+  CompanyName nvarchar(150) [not null]
+  TaxNumber varchar(40) [unique]
+  Email varchar(254)
+  Address nvarchar(250)
+  // TaxNumber: plain UNIQUE in the core schema (one NULL allowed); the advanced extension swaps it for a filtered unique index.
+}
+
+Table SupplierPhone {
+  SupplierID int [not null]
+  PhoneNumber varchar(25) [not null]
+  indexes { (SupplierID, PhoneNumber) [pk] }
+}
+
+Table Product {
+  ProductID int [pk, increment]
+  SKU varchar(50) [not null, unique]
+  Name nvarchar(150) [not null]
+  Description nvarchar(500)
+  Price decimal(12,2) [not null]
+  Weight decimal(10,3)
+  Status nvarchar(30)
+  CategoryID int [not null]
+}
+
+Table Category {
+  CategoryID int [pk, increment]
+  Name nvarchar(100) [not null]
+  ParentCategoryID int
+}
+
+Table SupplyAgreement {
+  AgreementID int [pk, increment]
+  SupplierID int [not null]
+  ProductID int [not null]
+  AgreementPrice decimal(12,2) [not null]
+  MinQuantity int
+  LeadTime int
+  AgreementDate date
+  indexes { (SupplierID, ProductID, AgreementDate) [unique] }
+}
+
+Table Audit {
+  AuditID int [pk, increment]
+  AgreementID int [not null]
+  AuditorEmpID int [not null]
+  AuditDate date [not null]
+  Score decimal(5,2)
+  Comments nvarchar(1000)
+  ApprovalStatus nvarchar(30)
+}
+
+Table ProductComponent {
+  ProductID int [not null]
+  ComponentProductID int [not null]
+  ComponentQty decimal(10,3) [not null]
+  indexes { (ProductID, ComponentProductID) [pk] }
+}
+
+// ===== Inventory & Sales =====
+Table OrderHeader {
+  OrderID int [pk, increment]
+  CustomerID int [not null]
+  SalesRepID int [not null]
+  BranchID int [not null]
+  OrderDate datetime2 [not null]
+  Status nvarchar(30)
+  Channel nvarchar(30)
+  Subtotal decimal(12,2)
+  Total decimal(12,2)
+}
+
+Table OrderLine {
+  OrderID int [not null]
+  LineNumber int [not null]
+  ProductID int [not null]
+  Quantity int [not null]
+  SalePrice decimal(12,2) [not null]
+  Discount decimal(5,2)
+  indexes {
+    (OrderID, LineNumber) [pk]
+    (OrderID, LineNumber, ProductID) [unique]
+  }
+}
+
+Table Warehouse {
+  WarehouseID int [pk, increment]
+  Name nvarchar(120) [not null]
+  Location nvarchar(250)
+  Capacity int
+  BranchID int [not null]
+}
+
+Table Inventory {
+  WarehouseID int [not null]
+  ProductID int [not null]
+  Quantity int [not null, default: 0]
+  ReservedQty int [not null, default: 0]
+  ReorderLevel int
+  UpdateDate datetime2
+  indexes { (WarehouseID, ProductID) [pk] }
+}
+
+Table StockReservation {
+  OrderID int [not null]
+  LineNumber int [not null]
+  WarehouseID int [not null]
+  ProductID int [not null]
+  Quantity int [not null]
+  indexes { (OrderID, LineNumber, WarehouseID) [pk] }
+}
+
+// ===== Payments & Shipping =====
+Table Payment {
+  PaymentID int [pk, increment]
+  OrderID int [not null]
+  Amount decimal(12,2) [not null]
+  PaymentDate datetime2
+  Status nvarchar(30)
+  PaymentType varchar(10) [not null]
+  indexes { (PaymentID, PaymentType) [unique] }
+}
+
+Table PaymentCash {
+  PaymentID int [pk]
+  PaymentType varchar(10) [not null, default: 'CASH']
+  Receipt nvarchar(300)
+}
+
+Table PaymentCard {
+  PaymentID int [pk]
+  PaymentType varchar(10) [not null, default: 'CARD']
+  AuthCode varchar(100)
+  LastFour char(4)
+}
+
+Table PaymentBankTransfer {
+  PaymentID int [pk]
+  PaymentType varchar(10) [not null, default: 'BANK']
+  Bank nvarchar(100)
+  Reference varchar(100)
+}
+
+Table PaymentWallet {
+  PaymentID int [pk]
+  PaymentType varchar(10) [not null, default: 'WALLET']
+  Provider nvarchar(100)
+  Reference varchar(100)
+}
+
+Table DeliveryCompany {
+  CompanyID int [pk, increment]
+  Name nvarchar(150) [not null]
+}
+
+Table Shipment {
+  ShipmentID int [pk, increment]
+  OrderID int [not null]
+  CompanyID int [not null]
+  TrackingNumber varchar(100) [unique]
+  ShipDate date
+  DeliveryDate date
+  Status nvarchar(30)
+
+  ShipToStreet nvarchar(200) [not null]
+  ShipToCity nvarchar(100) [not null]
+  ShipToPostalCode nvarchar(20)
+  ShipToCountry nvarchar(100)
+  indexes { (ShipmentID, OrderID) [unique] }
+}
+
+Table ShipmentLine {
+  ShipmentID int [not null]
+  OrderID int [not null]
+  LineNumber int [not null]
+  ShippedQty int [not null]
+  indexes { (ShipmentID, OrderID, LineNumber) [pk] }
+}
+
+// ===== Purchasing & Reviews =====
+Table PurchaseOrder {
+  PO_ID int [pk, increment]
+  SupplierID int [not null]
+  EmployeeID int [not null]
+  WarehouseID int [not null]
+  CreationDate date [not null]
+  ArrivalDate date
+  Status nvarchar(30)
+}
+
+Table PurchaseOrderLine {
+  PO_ID int [not null]
+  LineNumber int [not null]
+  ProductID int [not null]
+  Quantity int [not null]
+  UnitCost decimal(12,2) [not null]
+  indexes { (PO_ID, LineNumber) [pk] }
+}
+
+Table ProductReview {
+  ReviewID int [pk, increment]
+  CustomerID int [not null]
+  ProductID int [not null]
+  Rating int [not null]
+  Comment nvarchar(1000)
+  ReviewDate date
+  indexes { (CustomerID, ProductID) [unique] }
+}
+
+// ===== Promotions & Training =====
+Table Campaign {
+  CampaignID int [pk, increment]
+  Name nvarchar(150) [not null]
+  StartDate date [not null]
+  EndDate date [not null]
+  Description nvarchar(500)
+}
+
+Table CampaignOffer {
+  CampaignID int [not null]
+  ProductID int [not null]
+  BranchID int [not null]
+  DiscountRate decimal(5,2) [not null]
+  indexes { (CampaignID, ProductID, BranchID) [pk] }
+}
+
+Table Course {
+  CourseID int [pk, increment]
+  Title nvarchar(150) [not null]
+  Duration int
+  Description nvarchar(500)
+}
+
+Table Enrollment {
+  EnrollmentID int [pk, increment]
+  EmployeeID int [not null]
+  CourseID int [not null]
+  StartDate date
+  EndDate date
+  Score decimal(5,2)
+  Status nvarchar(30)
+}
+
+Table Certificate {
+  CertificateNo varchar(50) [pk]
+  EnrollmentID int [not null, unique]
+  IssueDate date [not null]
+}
+
+// ===== Foreign Keys / Relationship Connectors =====
+Ref: BranchPhone.BranchID > Branch.BranchID
+Ref: Department.BranchID > Branch.BranchID
+Ref: Department.ManagerEmpID > Employee.EmpID
+Ref: Employee.(BranchID, DeptNumber) > Department.(BranchID, DeptNumber)
+Ref: Employee.SupervisorEmpID > Employee.EmpID
+Ref: EmployeePhone.EmpID > Employee.EmpID
+Ref: Dependent.EmpID > Employee.EmpID
+Ref: FullTimeEmployee.(EmpID, EmploymentType) > Employee.(EmpID, EmploymentType)
+Ref: PartTimeEmployee.(EmpID, EmploymentType) > Employee.(EmpID, EmploymentType)
+Ref: ContractEmployee.(EmpID, EmploymentType) > Employee.(EmpID, EmploymentType)
+Ref: SalesRep.EmpID > Employee.EmpID
+Ref: TechSupport.EmpID > Employee.EmpID
+Ref: CustomerPhone.CustomerID > Customer.CustomerID
+Ref: IndividualCustomer.(CustomerID, CustomerType) > Customer.(CustomerID, CustomerType)
+Ref: CorporateCustomer.(CustomerID, CustomerType) > Customer.(CustomerID, CustomerType)
+Ref: LoyaltyAccount.CustomerID > Customer.CustomerID
+Ref: CustomerAddress.CustomerID > Customer.CustomerID
+Ref: SupplierPhone.SupplierID > Supplier.SupplierID
+Ref: Product.CategoryID > Category.CategoryID
+Ref: Category.ParentCategoryID > Category.CategoryID
+Ref: SupplyAgreement.SupplierID > Supplier.SupplierID
+Ref: SupplyAgreement.ProductID > Product.ProductID
+Ref: Audit.AgreementID > SupplyAgreement.AgreementID
+Ref: Audit.AuditorEmpID > Employee.EmpID
+Ref: ProductComponent.ProductID > Product.ProductID
+Ref: ProductComponent.ComponentProductID > Product.ProductID
+Ref: OrderHeader.CustomerID > Customer.CustomerID
+Ref: OrderHeader.SalesRepID > SalesRep.EmpID
+Ref: OrderHeader.BranchID > Branch.BranchID
+Ref: OrderLine.OrderID > OrderHeader.OrderID
+Ref: OrderLine.ProductID > Product.ProductID
+Ref: Warehouse.BranchID > Branch.BranchID
+Ref: Inventory.WarehouseID > Warehouse.WarehouseID
+Ref: Inventory.ProductID > Product.ProductID
+Ref: StockReservation.(OrderID, LineNumber, ProductID) > OrderLine.(OrderID, LineNumber, ProductID)
+Ref: StockReservation.(WarehouseID, ProductID) > Inventory.(WarehouseID, ProductID)
+Ref: Payment.OrderID > OrderHeader.OrderID
+Ref: PaymentCash.(PaymentID, PaymentType) > Payment.(PaymentID, PaymentType)
+Ref: PaymentCard.(PaymentID, PaymentType) > Payment.(PaymentID, PaymentType)
+Ref: PaymentBankTransfer.(PaymentID, PaymentType) > Payment.(PaymentID, PaymentType)
+Ref: PaymentWallet.(PaymentID, PaymentType) > Payment.(PaymentID, PaymentType)
+Ref: Shipment.OrderID > OrderHeader.OrderID
+Ref: Shipment.CompanyID > DeliveryCompany.CompanyID
+Ref: ShipmentLine.(ShipmentID, OrderID) > Shipment.(ShipmentID, OrderID)
+Ref: ShipmentLine.(OrderID, LineNumber) > OrderLine.(OrderID, LineNumber)
+Ref: PurchaseOrder.SupplierID > Supplier.SupplierID
+Ref: PurchaseOrder.EmployeeID > Employee.EmpID
+Ref: PurchaseOrder.WarehouseID > Warehouse.WarehouseID
+Ref: PurchaseOrderLine.PO_ID > PurchaseOrder.PO_ID
+Ref: PurchaseOrderLine.ProductID > Product.ProductID
+Ref: ProductReview.CustomerID > Customer.CustomerID
+Ref: ProductReview.ProductID > Product.ProductID
+Ref: CampaignOffer.CampaignID > Campaign.CampaignID
+Ref: CampaignOffer.ProductID > Product.ProductID
+Ref: CampaignOffer.BranchID > Branch.BranchID
+Ref: Enrollment.EmployeeID > Employee.EmpID
+Ref: Enrollment.CourseID > Course.CourseID
+Ref: Certificate.EnrollmentID > Enrollment.EnrollmentID
+
+// ===== Review v2: Recommended rules and open decisions =====
+// Recommended: Employee employment subtype is disjoint and total (exactly one of FullTime/PartTime/Contract).
+// Recommended: SalesRep and TechSupport are overlapping role subtypes independent of employment subtype.
+// Recommended: IndividualCustomer/CorporateCustomer are disjoint and total for all Customer records.
+// Recommended: one LoyaltyAccount per Customer (already represented by UNIQUE CustomerID).
+// Recommended: ProductComponent pair is unique (composite PK); reject self-components and cycles in business logic.
+// Recommended: one Inventory row per Warehouse/Product pair (composite PK); Quantity and ReservedQty nonnegative; ReservedQty <= Quantity.
+// Recommended: Payment subtype is disjoint and exactly one subtype per Payment; PaymentType must match subtype.
+// Recommended: Shipment may split OrderLines; enforce cumulative ShippedQty <= ordered Quantity transactionally.
+// Recommended: Certificate is one-per-Enrollment (already represented by UNIQUE EnrollmentID).
+// Adopted: one ProductReview per Customer/Product; DBML enforces UNIQUE(CustomerID, ProductID).
+// Decided: Shipment destination is an immutable address snapshot (no FK to CustomerAddress).
+// Adopted: Salary is stored only in FullTimeEmployee; PartTime uses HourlyRate and ContractEmployee uses ContractValue.
+// Adopted: Subtotal/Total are stored as order-time financial snapshots; define recalculation, discount, tax and rounding policy in SQL/app logic.
+// Decided: ManagerEmpID nullable at creation (circular FK); manager must work in that department; self-supervision prohibited; mandatory manager enforced by procedure.
+// Decided: Customer.Email UNIQUE; Supplier.TaxNumber UNIQUE (core: plain UNIQUE; advanced: filtered index so many NULLs are allowed); SupplyAgreement UNIQUE(SupplierID, ProductID, AgreementDate).
+// Decided: order money policy: Discount is a percent (0-100) per line; line net = Quantity*SalePrice*(1-Discount/100) rounded half-up to 2 dp;
+//          Subtotal = sum of line nets; prices are tax-inclusive so Total = Subtotal (a tax/shipping column can be added later).
+// SQL Server implementation should add CHECKs for nonnegative amounts/quantities, date ranges, ratings, discount bounds,
+// prevent self-supervision/self-components, and enforce subtype completeness/type matching with suitable transaction logic.
+
+// Earlier design observations retained for traceability:
+// 1) Employee employment subtypes (FullTime/PartTime/Contract): disjoint/total constraints need SQL enforcement strategy.
+// 2) SalesRep and TechSupport are modeled as employee role subtypes; overlap policy needs confirmation.
+// 3) Customer Individual/Corporate subtype completeness and disjointness need confirmation.
+// 4) Department and Dependent are weak entities; composite PKs preserve their partial keys.
+// 5) OrderLine and PurchaseOrderLine are weak entities with owner + line number composite PKs.
+// 6) ShipmentLine currently uses ShipmentID + OrderID + LineNumber to reference an order line; confirm split-shipment cardinality.
+// 7) ShipToAddress is modeled as a shipment address snapshot; the EERD's Address relationship needs a final policy.
+// 8) Age and order totals may be derived; stored columns/formulas depend on business rules.
+// 9) Payment subtype constraints (exactly one subtype, matching PaymentType) require additional validation.
+// 10) AgreementID allows multiple supplier/product agreements over time; decide if natural-key uniqueness is needed.
+// 11) Inventory and some operational columns are draft choices; distinguish original EERD attributes from implementation additions.
+
+// Adopted portfolio assumptions:
+// - Employee employment subtypes: disjoint and total; enforce exactly-one membership with transaction-safe SQL logic.
+// - Employee role subtypes SalesRep/TechSupport: overlapping and independent of employment subtype.
+// - Customer subtypes Individual/Corporate: disjoint and total; enforce exactly-one membership.
+// - Shipment address snapshot preserves delivery history.
+// - ProductReview is unique per Customer/Product.
+// - Order Subtotal/Total are persisted transaction snapshots.
+// - Add SQL CHECKs for nonnegative monetary/quantity fields, valid rating/discount ranges, and date order.
+// - Cross-row SQL logic: subtype completeness/type matching, shipment totals <= ordered quantity, manager/supervisor constraints,
+//   ProductComponent self-reference/cycle prevention, and consistency of stored order totals.
