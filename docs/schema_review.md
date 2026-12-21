@@ -48,9 +48,9 @@ Approach in this fundamentals edition: enforce row-level rules with keys and CHE
 
 | Decision | Resolution | Implementation |
 |---|---|---|
-| `Supplier.TaxNumber` unique? | Yes, when present | Filtered unique index `WHERE TaxNumber IS NOT NULL` |
+| `Supplier.TaxNumber` unique? | Yes, when present | Plain `UNIQUE (TaxNumber)`; SQL Server allows only one NULL in such a column |
 | One agreement per supplier/product/date? | Yes | `UNIQUE (SupplierID, ProductID, AgreementDate)` (added to schema) |
-| Department manager | Nullable at creation (circular FK with Employee); must be an employee of that department; mandatory afterwards | Nullable FK + `CHECK`/procedure; no self-supervision for `SupervisorEmpID` |
+| Department manager | Nullable at creation (circular FK with Employee); must be an employee of that department; mandatory afterwards | Nullable FK; manager membership and mandatory manager are checked by the sample data, not enforced; `CHECK` prevents self-supervision for `SupervisorEmpID` |
 | Shipment destination | Immutable snapshot, no FK to `CustomerAddress` | Structured `ShipTo*` columns |
 | Order money policy | `Discount` is a percent (0–100) per line. Line net = `Quantity × SalePrice × (1 − Discount/100)`, rounded half-up to 2 dp. `Subtotal` = sum of line nets. Prices are tax-inclusive, so `Total = Subtotal`; a tax or shipping column can be added later | Calculation policy documented and reflected in the sample data; no automatic recalculation object in this fundamentals edition |
 
@@ -62,11 +62,11 @@ Approach in this fundamentals edition: enforce row-level rules with keys and CHE
 
 ## 6. Implementation-level additions (schema v4)
 
-Writing the SQL showed that a few rules are better enforced by the database itself than by procedures alone. These additions sit **below** the conceptual ERD (they do not change what the ERD says) and are recorded in `schema.dbml` v4:
+Writing the SQL showed that a few rules are better enforced by the database itself than left to the sample data alone. These additions sit **below** the conceptual ERD (they do not change what the ERD says) and are recorded in `schema.dbml` v4:
 
 | Addition | Why |
 |---|---|
-| `Employee.EmploymentType`, `Customer.CustomerType` and `PaymentType` copied into each subtype table, with a composite FK `(ID, Type)` to the parent and a `CHECK` on the constant value | Makes **disjointness** and **type matching** declarative: a row cannot be both full-time and part-time, and a card payment row cannot hang off a cash payment. *Totality* (every parent has a subtype row) needs procedures; the core checks it with query V4/V6 in `sql/04_queries/001_verify_load.sql`, this fundamentals edition checks it with verification queries |
+| `Employee.EmploymentType`, `Customer.CustomerType` and `PaymentType` copied into each subtype table, with a composite FK `(ID, Type)` to the parent and a `CHECK` on the constant value | Makes **disjointness** and **type matching** declarative: a row cannot be both full-time and part-time, and a card payment row cannot hang off a cash payment. *Totality* (every parent has a subtype row) is not enforced by keys; it is checked with queries V4/V6 in `sql/04_queries/001_verify_load.sql` |
 | `StockReservation(OrderID, LineNumber, WarehouseID, ProductID, Quantity)` | Makes reservations traceable per order line and warehouse, so cancelling an order or shipping part of it can release exactly the right stock. `Inventory.ReservedQty` equals the sum of a product's reservations (the seed data respects this; this fundamentals edition keeps the sample data consistent and checks it with verification queries) |
 | `UNIQUE (OrderID, LineNumber, ProductID)` on `OrderLine` | Lets a reservation prove it reserves the product the line actually ordered |
 | `Department.Name` | Departments with only a number are unreadable in reports |

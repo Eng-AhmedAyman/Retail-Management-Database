@@ -14,7 +14,7 @@
 
 Project Retail_Management {
   database_type: 'SQL Server'
-  Note: 'Portfolio-ready reviewed logical schema. Apply subtype completeness and cross-row rules in SQL Server DDL/procedures; see Decision Register and ERD notes page.'
+  Note: 'Portfolio-ready reviewed logical schema. Subtype completeness and cross-row rules are demonstrated by the sample data and verification queries (not enforced in this fundamentals edition); see Decision Register and ERD notes page.'
 }
 
 // ===== Organization & Employees =====
@@ -157,7 +157,7 @@ Table Supplier {
   TaxNumber varchar(40) [unique]
   Email varchar(254)
   Address nvarchar(250)
-  // TaxNumber: plain UNIQUE in the core schema (one NULL allowed); the advanced extension swaps it for a filtered unique index.
+  // TaxNumber: plain UNIQUE (SQL Server allows only one NULL in a UNIQUE column, so at most one supplier may have no tax number).
 }
 
 Table SupplierPhone {
@@ -475,8 +475,8 @@ Ref: Certificate.EnrollmentID > Enrollment.EnrollmentID
 // Decided: Shipment destination is an immutable address snapshot (no FK to CustomerAddress).
 // Adopted: Salary is stored only in FullTimeEmployee; PartTime uses HourlyRate and ContractEmployee uses ContractValue.
 // Adopted: Subtotal/Total are stored as order-time financial snapshots; define recalculation, discount, tax and rounding policy in SQL/app logic.
-// Decided: ManagerEmpID nullable at creation (circular FK); manager must work in that department; self-supervision prohibited; mandatory manager enforced by procedure.
-// Decided: Customer.Email UNIQUE; Supplier.TaxNumber UNIQUE (core: plain UNIQUE; advanced: filtered index so many NULLs are allowed); SupplyAgreement UNIQUE(SupplierID, ProductID, AgreementDate).
+// Decided: ManagerEmpID nullable at creation (circular FK); manager must work in that department; self-supervision prohibited; mandatory manager is a documented business rule, not enforced by the database in this edition.
+// Decided: Customer.Email UNIQUE; Supplier.TaxNumber UNIQUE (plain UNIQUE; SQL Server allows a single NULL); SupplyAgreement UNIQUE(SupplierID, ProductID, AgreementDate).
 // Decided: order money policy: Discount is a percent (0-100) per line; line net = Quantity*SalePrice*(1-Discount/100) rounded half-up to 2 dp;
 //          Subtotal = sum of line nets; prices are tax-inclusive so Total = Subtotal (a tax/shipping column can be added later).
 // SQL Server implementation should add CHECKs for nonnegative amounts/quantities, date ranges, ratings, discount bounds,

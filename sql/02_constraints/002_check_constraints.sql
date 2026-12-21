@@ -1,7 +1,8 @@
 /* ============================================================
    CHECK constraints: domains, ranges, date order, discriminators.
    Rules that span several rows or tables (totals, stock, shipments, cycles) are NOT checked here;
-   they belong to the advanced extension (sql/advanced: procedures and triggers).
+   they are respected by the sample data and checked by sql/04_queries/001_verify_load.sql,
+   but are not enforced automatically in this fundamentals edition.
    ============================================================ */
 USE RetailDB;
 GO

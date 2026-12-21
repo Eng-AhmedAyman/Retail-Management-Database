@@ -20,7 +20,7 @@ The database models branches, departments and employees; customers and loyalty; 
 - 58 foreign keys and 70 CHECK constraints
 - Weak entities, subtype tables, composite keys, bridge tables, recursive relationships, and one-to-many / many-to-many modeling
 - Sample data for a realistic retail workflow: 3 branches, 30 employees, 30 customers, 37 products, and 160 orders with payment, shipment, and stock-reservation records
-- 66 beginner/intermediate practice queries covering SELECT, filtering, sorting, CASE, joins, self-joins, aggregation, GROUP BY, HAVING, subqueries, set operators, and safe DML examples
+- 60 beginner/intermediate practice queries (plus 6 verification queries and 4 DML examples) covering SELECT, filtering, sorting, CASE, joins, self-joins, aggregation, GROUP BY, HAVING, subqueries, set operators, and safe DML examples
 - Verification queries that check sample data and selected business-rule consistency
 
 ## Design diagrams

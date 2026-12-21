@@ -13,9 +13,9 @@
 | M:N relationships | Bridge tables with composite keys: ProductComponent, Inventory, CampaignOffer, ShipmentLine |
 | Subtype mapping | Class-table inheritance (subtype PK = FK to parent) |
 | Target platform | Microsoft SQL Server |
-| Supplier tax number | Unique when not null (filtered index) |
+| Supplier tax number | Plain `UNIQUE` (SQL Server allows only one NULL, so at most one supplier may omit it) |
 | Supply agreements | Unique per supplier, product and agreement date |
-| Department manager | Nullable at creation, must belong to the department, mandatory by procedure |
+| Department manager | Nullable at creation, must belong to the department, mandatory is a documented rule, not enforced by the database |
 | Order money | Percent discount per line, half-up rounding to 2 dp, tax-inclusive prices, `Total = Subtotal` |
 | Stock | Reserved when an order is placed (`StockReservation`), consumed from the reserving warehouse when it ships, released on cancellation; the sample records illustrate the intended workflow |
 | Order lifecycle | Pending → Confirmed (partial payment) → Paid → Shipped → Delivered; Cancelled from Pending / Confirmed / Paid |
